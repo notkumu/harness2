@@ -55,10 +55,15 @@ jobs:
         run: cargo test --all-features
       - name: Release build
         run: cargo build --release
-      - name: Upload executable
+      - name: Package portable Windows build
+        shell: pwsh
+        run: Compress-Archive -Path target/release/harness-studio.exe -DestinationPath target/release/HarnessStudio-win-x64.zip
+      - name: Upload portable application
         uses: actions/upload-artifact@v4
         with:
           name: harness-studio-windows-x64
-          path: apps/harness-studio/target/release/harness-studio.exe
+          path: |
+            apps/harness-studio/target/release/harness-studio.exe
+            apps/harness-studio/target/release/HarnessStudio-win-x64.zip
           if-no-files-found: error
           retention-days: 14
