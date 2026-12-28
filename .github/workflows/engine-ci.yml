@@ -1,0 +1,55 @@
+name: Engine CI
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "harness2/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - ".github/workflows/engine-ci.yml"
+  pull_request:
+    paths:
+      - "harness2/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - ".github/workflows/engine-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      # Keep all installed packages in the ephemeral runner temp directory.
+      # GitHub-hosted runners are discarded after the job; nothing is installed
+      # into the repository or a developer machine.
+      - name: Create isolated test environment
+        run: uv venv "$RUNNER_TEMP/harness2-venv" --python 3.12
+
+      - name: Install project and test tools
+        run: uv pip install --python "$RUNNER_TEMP/harness2-venv/bin/python" -e . pytest ruff
+
+      - name: Ruff
+        run: "$RUNNER_TEMP/harness2-venv/bin/ruff" check harness2 tests
+
+      - name: Tests
+        run: "$RUNNER_TEMP/harness2-venv/bin/pytest" -q
