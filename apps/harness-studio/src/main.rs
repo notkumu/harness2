@@ -41,7 +41,8 @@ impl HarnessStudio {
 
     fn overview(&mut self, ui: &mut Ui<'_>) {
         ui.heading("Workspace overview");
-        ui.text("A native control center for Google's Harness² research framework.").muted();
+        ui.text("A native control center for Google's Harness² research framework.")
+            .muted();
 
         ui.row().w_fill().gap(12).children(|ui| {
             ui.column().p(16).gap(6).children(|ui| {
@@ -62,8 +63,11 @@ impl HarnessStudio {
         });
 
         ui.heading("Get started");
-        ui.text("Connect an execution backend to inspect benchmarks, launch runs and review results.")
-            .muted();
+        ui.text(
+            "Connect an execution backend to inspect benchmarks, launch runs and review results.",
+        )
+        .muted();
+
         ui.row().gap(8).children(|ui| {
             if ui.button("Configure backend").primary().clicked() {
                 self.page = Page::Settings;
@@ -73,30 +77,40 @@ impl HarnessStudio {
             }
         });
 
-        ui.text(format_args!("UI refresh actions: {}", self.refresh_count)).muted();
+        ui.text(format_args!("UI refresh actions: {}", self.refresh_count))
+            .muted();
     }
 
     fn runs(&mut self, ui: &mut Ui<'_>) {
         ui.heading("Run history");
-        ui.text("Runs will appear here after an execution backend is connected.").muted();
-        ui.text("There are no demo or fabricated run records in this view.").muted();
+        ui.text("Runs will appear here after an execution backend is connected.")
+            .muted();
+        ui.text("There are no demo or fabricated run records in this view.")
+            .muted();
     }
 
     fn harness(&mut self, ui: &mut Ui<'_>) {
         ui.heading("Harness workspace");
         ui.text("Inspect and compare Harness components without changing the upstream engine.")
             .muted();
-        ui.text("The editor is not enabled until the engine adapter can read and validate real configurations.")
-            .muted();
+        ui.text(
+            "The editor is not enabled until the engine adapter can read and validate real configurations.",
+        )
+        .muted();
     }
 
     fn settings(&mut self, ui: &mut Ui<'_>) {
         ui.heading("Execution backend");
         ui.text("Status: not configured").muted();
-        ui.text("The desktop client is designed to connect to a separately provisioned Linux host over SSH or a compatible remote adapter.")
-            .muted();
-        ui.text("No WSL dependency is required. Native Windows engine support will be evaluated separately.")
-            .muted();
+        ui.text(
+            "The desktop client is designed to connect to a separately provisioned Linux host over SSH or a compatible remote adapter.",
+        )
+        .muted();
+        ui.text(
+            "No WSL dependency is required. Native Windows engine support will be evaluated separately.",
+        )
+        .muted();
+
         if ui.button("Refresh connection status").clicked() {
             self.refresh_count += 1;
         }
@@ -106,14 +120,20 @@ impl HarnessStudio {
 impl App for HarnessStudio {
     fn ui(&mut self, ui: &mut Ui<'_>) {
         ui.column().w_fill().p(24).gap(18).children(|ui| {
-            ui.row().w_fill().gap(12).children(|ui| {
-                ui.column().gap(3).children(|ui| {
-                    ui.heading("Harness Studio");
-                    ui.text("NATIVE DESKTOP CONTROL CENTER  /  HARNESS²").muted();
-                });
+            ui.column().gap(3).children(|ui| {
+                ui.heading("Harness Studio");
+                ui.text("NATIVE DESKTOP CONTROL CENTER  /  HARNESS²")
+                    .muted();
             });
+
             self.navigation(ui);
-            ui.text(format_args!("{}  /  DEVELOPMENT BUILD", self.page.label())).muted();
+
+            ui.text(format_args!(
+                "{}  /  DEVELOPMENT BUILD",
+                self.page.label()
+            ))
+            .muted();
+
             match self.page {
                 Page::Overview => self.overview(ui),
                 Page::Runs => self.runs(ui),
@@ -127,8 +147,7 @@ impl App for HarnessStudio {
 fn main() -> Result<(), cpui::Error> {
     let options = Options::new("Harness Studio")
         .size(1180, 760)
-        .min_size(900, 620)
-        .centered();
+        .min_size(900, 620);
     cpui::run(options, HarnessStudio::default())
 }
 
