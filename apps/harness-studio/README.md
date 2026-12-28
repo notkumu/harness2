@@ -1,28 +1,28 @@
-# Harness Studio
+# Harness Studio for Windows x64
 
-Harness Studio is the native Windows desktop application for operating Harness².
+Download the harness-studio-windows-x64 artifact from a successful Desktop CI
+run, extract the ZIP once and launch harness-studio.exe. No setup is needed.
 
-## Technology
+## Inspect an evaluation
 
-- Rust 1.89+
-- CPUI 0.4.x for the native desktop UI
-- GitHub Actions for formatting, linting, tests and Windows x64 release builds
+Choose **Open judged.json** and select the file written by harness2-judge.
+You can also drop that file onto the executable in Explorer. Use **Runs** to
+step through records and **Ungraded only** to inspect failures. **Overview**
+counts graded records. **Harness** counts base and refined selections.
+Reload reads the same file again and resets the filter.
 
-## Local development
+Only the selected report (up to 32 MiB) is read. The viewer stores no history,
+runs no scripts, and requires no Python, WSL or remote service. The separate
+base_judged.json format and starting engine runs are not supported yet.
 
-The repository is intentionally configured so contributors do not need a local
-Rust toolchain. GitHub Actions performs the authoritative build and test run.
-For optional local development, install Rust 1.89+ and run:
+## Development
+
+Desktop CI builds and checks the app on Windows. Optional local development
+uses Rust 1.89+ and CPUI 0.4.x.
 
 ```powershell
 cargo fmt --all -- --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test --all-features
+cargo clippy --release --all-targets --all-features -- -D warnings
+cargo test --release --all-features
 cargo build --release
 ```
-
-## Current scope
-
-The first milestone provides a minimal CPUI window and verifies the Windows
-build pipeline. The next milestones add the engine process adapter, live run
-state, logs, configuration and the Harness component editor.

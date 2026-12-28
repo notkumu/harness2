@@ -1,6 +1,49 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::io::Read;
+use std::path::PathBuf;
+
 use cpui::{App, Options, Ui};
+
+#[derive(serde::Deserialize)]
+struct Record {
+    task_id: String,
+    #[serde(alias = "arm")]
+    mode: String,
+    k: u32,
+    run_id: String,
+    chosen_is_base: bool,
+    n_passed: Option<u64>,
+    n_criteria: Option<u64>,
+    #[serde(default)]
+    error: String,
+}
+
+impl Record {
+    fn score(&self) -> Option<f64> {
+        match (self.n_passed, self.n_criteria) {
+            (Some(p), Some(n)) if n > 0 && p <= n => Some(p as f64 / n as f64),
+            _ => None,
+        }
+    }
+}
+
+fn parse(data: &[u8]) -> Result<Vec<Record>, String> {
+    serde_json::from_slice(data).map_err(|e| format!("Invalid judged.json: {e}"))
+}
+
+fn read_report(path: &std::path::Path) -> Result<Vec<Record>, String> {
+    const LIMIT: u64 = 32 * 1024 * 1024;
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut data = Vec::new();
+    file.take(LIMIT + 1)
+        .read_to_end(&mut data)
+        .map_err(|e| e.to_string())?;
+    if data.len() as u64 > LIMIT {
+        return Err("Report exceeds 32 MiB".into());
+    }
+    parse(&data)
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Page {
@@ -25,7 +68,12 @@ impl Page {
 #[derive(Default)]
 struct HarnessStudio {
     page: Page,
-    refresh_count: u32,
+    path: Option<PathBuf>,
+    records: Vec<Record>,
+    visible: Vec<usize>,
+    cursor: usize,
+    ungraded: bool,
+    status: String,
 }
 
 impl HarnessStudio {
@@ -39,118 +87,151 @@ impl HarnessStudio {
         });
     }
 
-    fn overview(&mut self, ui: &mut Ui<'_>) {
-        ui.heading("Workspace overview");
-        ui.text("A native control center for Google's Harness² research framework.")
-            .muted();
+    fn filter(&mut self, ungraded: bool) {
+        self.ungraded = ungraded;
+        self.cursor = 0;
+        self.visible = (0..self.records.len())
+            .filter(|&i| !ungraded || self.records[i].score().is_none())
+            .collect();
+    }
 
-        ui.row().w_fill().gap(12).children(|ui| {
-            ui.column().p(16).gap(6).children(|ui| {
-                ui.text("ENGINE STATUS").muted();
-                ui.heading("Not connected");
-                ui.text("No backend configured").muted();
-            });
-            ui.column().p(16).gap(6).children(|ui| {
-                ui.text("ACTIVE RUNS").muted();
-                ui.heading("0");
-                ui.text("No runs in progress").muted();
-            });
-            ui.column().p(16).gap(6).children(|ui| {
-                ui.text("RECENT EXPERIMENTS").muted();
-                ui.heading("0");
-                ui.text("No experiment data yet").muted();
-            });
-        });
-
-        ui.heading("Get started");
-        ui.text(
-            "Connect an execution backend to inspect benchmarks, launch runs and review results.",
-        )
-        .muted();
-
-        ui.row().gap(8).children(|ui| {
-            if ui.button("Configure backend").primary().clicked() {
-                self.page = Page::Settings;
+    fn open(&mut self, path: PathBuf) {
+        self.status = match read_report(&path) {
+            Ok(rows) => {
+                self.records = rows;
+                String::new()
             }
-            if ui.button("View run history").clicked() {
-                self.page = Page::Runs;
+            Err(message) => {
+                self.records.clear();
+                message
+            }
+        };
+        self.page = Page::Runs;
+        self.path = Some(path);
+        self.filter(false);
+    }
+
+    fn details(&mut self, ui: &mut Ui<'_>) {
+        if self.visible.is_empty() {
+            ui.text("No matching records.");
+            return;
+        }
+        let count = self.visible.len();
+        ui.row().gap(12).children(|ui| {
+            if ui.button("Previous").clicked() {
+                self.cursor = self.cursor.saturating_sub(1);
+            }
+            ui.text(format_args!("{} / {count}", self.cursor + 1));
+            if ui.button("Next").clicked() {
+                self.cursor = (self.cursor + 1).min(count - 1);
             }
         });
-
-        ui.text(format_args!("UI refresh actions: {}", self.refresh_count))
-            .muted();
-    }
-
-    fn runs(&mut self, ui: &mut Ui<'_>) {
-        ui.heading("Run history");
-        ui.text("Runs will appear here after an execution backend is connected.")
-            .muted();
-        ui.text("There are no demo or fabricated run records in this view.")
-            .muted();
-    }
-
-    fn harness(&mut self, ui: &mut Ui<'_>) {
-        ui.heading("Harness workspace");
-        ui.text("Inspect and compare Harness components without changing the upstream engine.")
-            .muted();
-        ui.text(
-            "The editor is not enabled until the engine adapter can read and validate real configurations.",
-        )
-        .muted();
-    }
-
-    fn settings(&mut self, ui: &mut Ui<'_>) {
-        ui.heading("Execution backend");
-        ui.text("Status: not configured").muted();
-        ui.text(
-            "The desktop client is designed to connect to a separately provisioned Linux host over SSH or a compatible remote adapter.",
-        )
-        .muted();
-        ui.text(
-            "No WSL dependency is required. Native Windows engine support will be evaluated separately.",
-        )
-        .muted();
-
-        if ui.button("Refresh connection status").clicked() {
-            self.refresh_count += 1;
+        let row = &self.records[self.visible[self.cursor]];
+        ui.heading(row.task_id.as_str());
+        ui.text(format_args!("{}   /   k = {}", row.mode, row.k));
+        ui.text(format_args!("Run   {}", row.run_id));
+        let origin = if row.chosen_is_base {
+            "Base"
+        } else {
+            "Refined"
+        };
+        ui.text(format_args!("Selection   {origin}"));
+        if let Some(score) = row.score() {
+            let passed = row.n_passed.unwrap_or_default();
+            let total = row.n_criteria.unwrap_or_default();
+            let percent = score * 100.0;
+            ui.text(format_args!("{passed}/{total}   {percent:.1}%"));
+        } else {
+            ui.heading("Ungraded");
+            ui.text(row.error.as_str());
         }
     }
 }
 
 impl App for HarnessStudio {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.column().w_fill().p(24).gap(18).children(|ui| {
-            ui.column().gap(3).children(|ui| {
-                ui.heading("Harness Studio");
-                ui.text("NATIVE DESKTOP CONTROL CENTER  /  HARNESS²")
-                    .muted();
-            });
-
-            self.navigation(ui);
-
-            ui.text(format_args!("{}  /  DEVELOPMENT BUILD", self.page.label()))
+        ui.column().w_fill().p(24).gap(14).children(|ui| {
+            ui.heading("Harness Studio");
+            ui.text("EVALUATION RESULTS   /   OFFLINE   /   READ ONLY")
                 .muted();
-
-            match self.page {
-                Page::Overview => self.overview(ui),
-                Page::Runs => self.runs(ui),
-                Page::Harness => self.harness(ui),
-                Page::Settings => self.settings(ui),
+            self.navigation(ui);
+            ui.row().gap(8).children(|ui| {
+                if ui.button("Open judged.json").primary().clicked()
+                    && let Some(path) = rfd::FileDialog::new()
+                        .add_filter("Harness results", &["json"])
+                        .pick_file()
+                {
+                    self.open(path);
+                }
+                if let Some(path) = self.path.clone()
+                    && ui.button("Reload").clicked()
+                {
+                    self.open(path);
+                }
+            });
+            if self.page == Page::Settings {
+                ui.heading("Portable mode");
+                ui.text("Reports are read in memory. No preferences or file history are saved.");
+                ui.text("No execution backend is connected.");
+                return;
             }
+            if self.page == Page::Harness {
+                ui.heading("Harness selections");
+                let base = self.records.iter().filter(|r| r.chosen_is_base).count();
+                let refined = self.records.len() - base;
+                ui.text(format_args!("Base   {base}   /   Refined   {refined}"));
+                ui.text("Open Runs to inspect each selection.").muted();
+                return;
+            }
+            let Some(path) = &self.path else {
+                ui.heading("Inspect a local evaluation");
+                ui.text("Choose judged.json from a Harness² run or drop it onto the executable.");
+                ui.text("No execution backend is connected.").muted();
+                return;
+            };
+            ui.text(format_args!("{}", path.display())).muted();
+            if !self.status.is_empty() {
+                ui.text(self.status.as_str());
+                return;
+            }
+            let total = self.records.len();
+            let graded = self.records.iter().filter(|r| r.score().is_some()).count();
+            let missing = total - graded;
+            let summary = format!("{total} records / {graded} graded / {missing} ungraded");
+            ui.heading(summary.as_str());
+            if self.page == Page::Overview {
+                return;
+            }
+            ui.row().gap(8).children(|ui| {
+                if ui.button("All records").clicked() {
+                    self.filter(false);
+                }
+                if ui.button("Ungraded only").clicked() {
+                    self.filter(true);
+                }
+            });
+            if self.ungraded {
+                ui.text("Showing ungraded records only").muted();
+            }
+            self.details(ui);
         });
     }
 }
 
 fn main() -> Result<(), cpui::Error> {
+    let mut studio = HarnessStudio::default();
+    if let Some(path) = std::env::args_os().nth(1) {
+        studio.open(path.into());
+    }
     let options = Options::new("Harness Studio")
         .size(1180, 760)
         .min_size(900, 620);
-    cpui::run(options, HarnessStudio::default())
+    cpui::run(options, studio)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Page;
+    use super::*;
 
     #[test]
     fn navigation_pages_have_stable_labels() {
@@ -163,5 +244,31 @@ mod tests {
     #[test]
     fn overview_is_the_default_page() {
         assert_eq!(Page::default(), Page::Overview);
+    }
+
+    #[test]
+    fn distinguishes_zero_from_missing_and_accepts_legacy_arm() {
+        let data = br#"[
+            {"task_id":"a","arm":"p","k":1,"run_id":"0","chosen_is_base":true,
+             "n_passed":0,"n_criteria":3},
+            {"task_id":"b","mode":"s","k":2,"run_id":"1","chosen_is_base":false,
+             "n_passed":null,"n_criteria":null,"error":"timeout"}
+        ]"#;
+        let mut app = HarnessStudio {
+            records: parse(data).unwrap(),
+            ..Default::default()
+        };
+        assert_eq!(app.records[0].score(), Some(0.0));
+        app.filter(true);
+        assert_eq!(app.visible, [1]);
+        app.filter(false);
+        assert_eq!(app.visible, [0, 1]);
+    }
+
+    #[test]
+    fn rejects_incompatible_input() {
+        assert!(parse(b"[{}]").is_err());
+        assert!(parse(b"{}").is_err());
+        assert!(parse(b"[]").unwrap().is_empty());
     }
 }
