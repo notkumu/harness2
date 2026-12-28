@@ -24,8 +24,10 @@ jobs:
           enable-cache: true
       - name: Set up Python
         run: uv python install 3.12
+      - name: Create isolated test environment
+        run: uv venv .venv --python 3.12
       - name: Install project and test tools
-        run: uv pip install --system -e . pytest ruff
+        run: uv pip install --python .venv/bin/python -e . pytest ruff
       - name: Ruff
         run: ruff check harness2 tests
       - name: Tests
