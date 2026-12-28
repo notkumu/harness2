@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   python:
@@ -29,9 +29,9 @@ jobs:
       - name: Install project and test tools
         run: uv pip install --python .venv/bin/python -e . pytest ruff
       - name: Ruff
-        run: ruff check harness2 tests
+        run: .venv/bin/ruff check harness2 tests
       - name: Tests
-        run: pytest -q
+        run: .venv/bin/pytest -q
 
   desktop-windows:
     name: Harness Studio (Windows x64)
