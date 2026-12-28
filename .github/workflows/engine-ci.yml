@@ -47,7 +47,9 @@ jobs:
         run: uv pip install --python "$HARNESS2_VENV/bin/python" -e . pytest ruff
 
       - name: Ruff
-        run: "$HARNESS2_VENV/bin/ruff" check harness2 tests
+        run: |
+          "$HARNESS2_VENV/bin/ruff" check harness2 tests
 
       - name: Tests
-        run: "$HARNESS2_VENV/bin/pytest" -q
+        run: |
+          "$HARNESS2_VENV/bin/pytest" -q
