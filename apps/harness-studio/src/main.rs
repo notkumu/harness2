@@ -128,11 +128,8 @@ impl App for HarnessStudio {
 
             self.navigation(ui);
 
-            ui.text(format_args!(
-                "{}  /  DEVELOPMENT BUILD",
-                self.page.label()
-            ))
-            .muted();
+            ui.text(format_args!("{}  /  DEVELOPMENT BUILD", self.page.label()))
+                .muted();
 
             match self.page {
                 Page::Overview => self.overview(ui),
