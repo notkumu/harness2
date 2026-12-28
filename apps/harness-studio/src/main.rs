@@ -125,5 +125,27 @@ impl App for HarnessStudio {
 }
 
 fn main() -> Result<(), cpui::Error> {
-    cpui::run(Options::default(), HarnessStudio::default())
+    let options = Options::new("Harness Studio")
+        .size(1180, 760)
+        .min_size(900, 620)
+        .centered();
+    cpui::run(options, HarnessStudio::default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Page;
+
+    #[test]
+    fn navigation_pages_have_stable_labels() {
+        assert_eq!(Page::Overview.label(), "Overview");
+        assert_eq!(Page::Runs.label(), "Runs");
+        assert_eq!(Page::Harness.label(), "Harness");
+        assert_eq!(Page::Settings.label(), "Settings");
+    }
+
+    #[test]
+    fn overview_is_the_default_page() {
+        assert_eq!(Page::default(), Page::Overview);
+    }
 }
