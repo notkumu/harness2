@@ -28,8 +28,6 @@ jobs:
     name: Python tests and lint
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      HARNESS2_VENV: ${{ runner.temp }}/harness2-venv
     steps:
       - uses: actions/checkout@v4
 
@@ -41,15 +39,15 @@ jobs:
         run: uv python install 3.12
 
       - name: Create isolated test environment
-        run: uv venv "$HARNESS2_VENV" --python 3.12
+        run: uv venv "$RUNNER_TEMP/harness2-venv" --python 3.12
 
       - name: Install project and test tools
-        run: uv pip install --python "$HARNESS2_VENV/bin/python" -e . pytest ruff
+        run: uv pip install --python "$RUNNER_TEMP/harness2-venv/bin/python" -e . pytest ruff
 
       - name: Ruff
         run: |
-          "$HARNESS2_VENV/bin/ruff" check harness2 tests
+          "$RUNNER_TEMP/harness2-venv/bin/ruff" check harness2 tests
 
       - name: Tests
         run: |
-          "$HARNESS2_VENV/bin/pytest" -q
+          "$RUNNER_TEMP/harness2-venv/bin/pytest" -q
