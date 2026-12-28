@@ -34,9 +34,7 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-
-      - name: Set up Python
-        run: uv python install 3.12
+          cache-dependency-glob: pyproject.toml
 
       - name: Create isolated test environment
         run: uv venv "$RUNNER_TEMP/harness2-venv" --python 3.12
@@ -50,4 +48,4 @@ jobs:
 
       - name: Tests
         run: |
-          "$RUNNER_TEMP/harness2-venv/bin/pytest" -q
+          "$RUNNER_TEMP/harness2-venv/bin/pytest" -q --durations=10
