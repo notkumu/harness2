@@ -1,0 +1,71 @@
+name: Desktop CI
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "apps/harness-studio/**"
+      - ".github/workflows/desktop-ci.yml"
+  pull_request:
+    paths:
+      - "apps/harness-studio/**"
+      - ".github/workflows/desktop-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-x64:
+    name: Harness Studio (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/harness-studio
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Restore Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/harness-studio
+          cache-all-crates: true
+          cache-on-failure: true
+
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --all-features
+
+      - name: Release build
+        run: cargo build --release
+
+      - name: Package portable Windows build
+        shell: pwsh
+        run: Compress-Archive -Path target/release/harness-studio.exe -DestinationPath target/release/HarnessStudio-win-x64.zip -Force
+
+      - name: Upload portable application
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-studio-windows-x64
+          path: |
+            apps/harness-studio/target/release/harness-studio.exe
+            apps/harness-studio/target/release/HarnessStudio-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
