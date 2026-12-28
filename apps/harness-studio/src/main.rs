@@ -2,7 +2,7 @@
 
 use cpui::{App, Options, Ui};
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Page {
     #[default]
     Overview,
